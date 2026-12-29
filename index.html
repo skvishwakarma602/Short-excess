@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Short & Variance Recovery Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --primary: #1e3a8a;
+    --primary-light: #eff6ff;
+    --accent: #059669;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); font-size: 13px; padding-bottom: 30px; }
+
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 10px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  .db-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.15);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .db-dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; }
+  .db-dot.online { background: #34d399; }
+
+  .top-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn {
+    border: none;
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: 0.15s;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn-light { background: #fff; color: var(--primary); }
+  .btn-green { background: #10b981; color: #fff; }
+  .btn-wa { background: #25D366; color: #fff; }
+  .btn-blue { background: #2563eb; color: #fff; }
+  .btn-amber { background: #f59e0b; color: #fff; }
+  .btn-red { background: #ef4444; color: #fff; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+  .container { max-width: 1400px; margin: 12px auto; padding: 0 12px; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border-radius: 8px;
+    padding: 10px 12px;
+    border-left: 4px solid var(--primary);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .kpi-card.red { border-left-color: var(--danger); }
+  .kpi-card.green { border-left-color: var(--accent); }
+  .kpi-card.amber { border-left-color: var(--warning); }
+  .kpi-title { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .kpi-val { font-size: 17px; font-weight: 700; margin-top: 3px; }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .panel {
+    background: var(--card);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 9px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--primary);
+    user-select: none;
+  }
+  .panel-body { padding: 12px; }
+  .panel-body.hidden { display: none; }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    align-items: end;
+  }
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field label { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .field input, .field select {
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 12.5px;
+    width: 100%;
+  }
+  .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(30,58,138,0.12); }
+  .input-group { display: flex; gap: 4px; }
+  .calc-preview {
+    background: var(--primary-light);
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    background: var(--card);
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .filters input, .filters select {
+    padding: 5px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .share-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .table-wrap {
+    background: var(--card);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    overflow-x: auto;
+    max-height: 62vh;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    position: sticky;
+    top: 0;
+    background: #1e293b;
+    color: #fff;
+    padding: 8px 7px;
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  tbody td {
+    padding: 6px 7px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: #f1f5f9; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .center { text-align: center; }
+  .neg { color: var(--danger); font-weight: 600; }
+  .pos { color: var(--accent); font-weight: 600; }
+  .zero { color: var(--muted); }
+  .badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    background: #e2e8f0;
+    color: #334155;
+  }
+  .inline-found {
+    width: 58px;
+    padding: 3px 5px;
+    border: 1px solid #94a3b8;
+    border-radius: 4px;
+    text-align: right;
+    font-weight: 600;
+    background: #fffbeb;
+  }
+  .inline-found:focus { border-color: var(--primary); background: #fff; outline: none; }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 10px;
+    max-width: 540px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 16px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  .modal-head h3 { font-size: 15px; color: var(--primary); }
+  .close-btn { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--muted); }
+  #reader { width: 100%; margin-top: 8px; border-radius: 6px; overflow: hidden; }
+  .toast {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    background: #1e293b;
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    z-index: 300;
+    display: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>📦 Stock Short & Variance Manager</h1>
+    <div class="db-badge" onclick="openModal('dbModal')" title="Configure Cloud Database">
+      <span class="db-dot" id="dbDot"></span>
+      <span id="dbStatusText">Local Storage (Offline)</span>
+    </div>
+  </div>
+  <div class="top-nav">
+    <button class="btn btn-light" onclick="togglePanel('entryPanel')">➕ Add / Scan Entry</button>
+    <button class="btn btn-light" onclick="document.getElementById('excelImportInput').click()">📥 Import Excel</button>
+    <input type="file" id="excelImportInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleExcelImport(event)">
+    <button class="btn btn-amber" onclick="openModal('dbModal')">☁️ Cloud DB Setup</button>
+    <button class="btn btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.4)" onclick="resetToExcelDefault()">🔄 Reset Initial 49</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-title">Total SKUs / Articles</div>
+      <div class="kpi-val" id="kpiSkus">0</div>
+      <div class="kpi-sub" id="kpiCats">0 Categories</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-title">Initial Short Qty & Value</div>
+      <div class="kpi-val neg" id="kpiShortVal">₹0.00</div>
+      <div class="kpi-sub">Qty: <strong id="kpiShortQty">0</strong></div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-title">Found (Recovered) Qty & Value</div>
+      <div class="kpi-val pos" id="kpiFoundVal">₹0.00</div>
+      <div class="kpi-sub">Qty: <strong id="kpiFoundQty">0</strong></div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-title">Net Balance Diff (Short + Found)</div>
+      <div class="kpi-val" id="kpiDiffVal">₹0.00</div>
+      <div class="kpi-sub">Net Diff Qty: <strong id="kpiDiffQty">0</strong></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header" onclick="togglePanel('entryPanel')">
+      <span>➕ New Product Entry / Barcode Auto-Lookup & Variance Calculator</span>
+      <span id="entryPanelArrow">▼</span>
+    </div>
+    <div class="panel-body" id="entryPanel">
+      <div class="form-grid">
+        <div class="field">
+          <label>Barcode / EAN *</label>
+          <div class="input-group">
+            <input type="text" id="inEan" placeholder="Scan or type EAN" onkeydown="if(event.key==='Enter') lookupBarcode()">
+            <button class="btn btn-blue" type="button" onclick="lookupBarcode()" title="Search Local & Online Database">🔍</button>
+            <button class="btn btn-outline" type="button" onclick="startScanner()" title="Camera Barcode Scan">📷</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Category *</label>
+          <input type="text" id="inCat" list="catList" placeholder="e.g. Cream, Lotion">
+          <datalist id="catList"></datalist>
+        </div>
+        <div class="field" style="grid-column: span 2;">
+          <label>Article / Product Name *</label>
+          <input type="text" id="inName" placeholder="Auto-fills if found, or enter manually">
+        </div>
+        <div class="field">
+          <label>LP (Landing Price ₹) *</label>
+          <input type="number" step="0.01" id="inLp" placeholder="0.00" oninput="updateLivePreview()">
+        </div>
+        <div class="field">
+          <label>Short Qty (e.g. -6 or 6) *</label>
+          <input type="number" id="inShortQty" placeholder="-6" oninput="updateLivePreview()">
+        </div>
+        <div class="field">
+          <label>Found Qty (Recovered)</label>
+          <input type="number" id="inFoundQty" value="0" placeholder="0" oninput="updateLivePreview()">
+        </div>
+        <div class="field">
+          <button class="btn btn-green" style="height:32px; justify-content:center;" onclick="saveProductEntry()">💾 Save Entry</button>
+        </div>
+      </div>
+
+      <div id="scannerBox" style="display:none; max-width:340px; margin-top:8px;">
+        <div id="reader"></div>
+        <button class="btn btn-red" style="margin-top:5px;" onclick="stopScanner()">Stop Camera</button>
+      </div>
+
+      <div class="calc-preview">
+        <div><strong>Short Value:</strong> <span id="prevShortVal" class="neg">₹0.00</span></div>
+        <div><strong>Found Value:</strong> <span id="prevFoundVal" class="pos">₹0.00</span></div>
+        <div><strong>Net Diff Qty:</strong> <span id="prevDiffQty">0</span></div>
+        <div><strong>Net Diff Value (Total Combined):</strong> <span id="prevDiffVal" style="font-weight:700;">₹0.00</span></div>
+        <div id="lookupStatus" style="color:var(--primary); font-style:italic;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="filters">
+      <input type="text" id="searchInput" placeholder="🔎 Search EAN, Article, Category..." oninput="renderTable()" style="width:210px;">
+      <select id="catFilter" onchange="renderTable()">
+        <option value="ALL">All Categories</option>
+      </select>
+      <select id="statusFilter" onchange="renderTable()">
+        <option value="ALL">All Items</option>
+        <option value="SHORT_ONLY">Pending Short (Diff &lt; 0)</option>
+        <option value="FOUND_ANY">With Found Qty (&gt; 0)</option>
+        <option value="SETTLED">Fully Recovered (Diff = 0)</option>
+      </select>
+    </div>
+    <div class="share-actions">
+      <button class="btn btn-wa" onclick="shareWhatsAppText()">📲 WhatsApp Report</button>
+      <button class="btn btn-green" onclick="exportExcel(true)">📊 Excel + WhatsApp</button>
+      <button class="btn btn-red" onclick="exportPDF(true)">📄 PDF + WhatsApp</button>
+      <button class="btn btn-blue" onclick="shareEmail()">✉️ Email Report</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Category</th>
+          <th>EAN / Barcode</th>
+          <th>Article Name</th>
+          <th class="num">LP (₹)</th>
+          <th class="num">Short Qty</th>
+          <th class="num">Short Value (₹)</th>
+          <th class="num">Found Qty ✏️</th>
+          <th class="num">Found Value (₹)</th>
+          <th class="num">Diff Qty</th>
+          <th class="num">Diff Value (₹)</th>
+          <th class="center">Action</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>📋 Entry Detail & Edit</h3>
+      <button class="close-btn" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="dbModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>☁️ Online Database Connection (Firebase Realtime DB)</h3>
+      <button class="close-btn" onclick="closeModal('dbModal')">✕</button>
+    </div>
+    <p style="font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.45;">
+      Connect your free <strong>Google Firebase Realtime Database</strong> URL so your data stays permanently online across mobile & desktop and never gets deleted unless you delete it.
+    </p>
+    <div class="field" style="margin-bottom:8px;">
+      <label>Firebase Realtime Database URL *</label>
+      <input type="text" id="firebaseUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com">
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label>Database Secret / Auth Token (Optional if rules are public)</label>
+      <input type="text" id="firebaseAuthInput" placeholder="Optional auth token">
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+      <button class="btn btn-green" onclick="connectFirebase()">🔗 Save & Sync Online</button>
+      <button class="btn btn-blue" onclick="pushLocalToFirebase()">⬆️ Upload Local Data to Cloud</button>
+      <button class="btn btn-outline" onclick="disconnectFirebase()">Disconnect</button>
+    </div>
+    <details style="font-size:11.5px; background:#f8fafc; padding:8px; border-radius:6px; border:1px solid var(--border);">
+      <summary style="cursor:pointer; font-weight:600; color:var(--primary);">How to get a free Firebase URL in 2 minutes?</summary>
+      <ol style="margin:6px 0 0 18px; line-height:1.5; color:#334155;">
+        <li>Go to <strong>console.firebase.google.com</strong> and create a free project.</li>
+        <li>Click <strong>Build → Realtime Database → Create Database</strong> (Start in Test Mode).</li>
+        <li>Copy the URL shown at the top (ends with <code>.firebaseio.com</code>) and paste it above.</li>
+        <li>Host this single <code>index.html</code> file free on <strong>GitHub Pages</strong>, <strong>Netlify Drop</strong>, or <strong>Vercel</strong>.</li>
+      </ol>
+    </details>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const INITIAL_EXCEL_DATA = [
+  {"id":1,"category":"Cream","ean":"8906128100139","altEans":"","name":"MINIMALIST VITMN C 10% FC SRM(30ML)","lp":409.36,"shortQty":-6,"foundQty":0},
+  {"id":2,"category":"Cream","ean":"8904320760342","altEans":"","name":"SUGAR TANBN LGTWC SPF60 SUNCR(50ML)","lp":185.98,"shortQty":-11,"foundQty":0},
+  {"id":3,"category":"Cream","ean":"8909106049697","altEans":"8909106102453","name":"GLOW N LOVELY MULTI VITAMN(80G)","lp":160.18,"shortQty":-12,"foundQty":0},
+  {"id":4,"category":"Cream","ean":"8901030819896","altEans":"","name":"VASELINE ROSY LIPS LIPE CARE(10G)","lp":27.03,"shortQty":-68,"foundQty":6},
+  {"id":5,"category":"Cream","ean":"8909106037861","altEans":"","name":"LAKME PEACH MILK SOFT CREME(100G)","lp":197.0,"shortQty":-9,"foundQty":0},
+  {"id":6,"category":"Cream","ean":"8906120589611","altEans":"","name":"PILGRIM 10 VITMN C FACE SERUM(30ML)","lp":191.32,"shortQty":-8,"foundQty":0},
+  {"id":7,"category":"Cream","ean":"42204244","altEans":"","name":"NIVEA CREAM-60 ML","lp":90.26,"shortQty":-13,"foundQty":0},
+  {"id":8,"category":"Cream","ean":"8909106047105","altEans":"","name":"PONDS BRIGHT BEAUTY CRAM(34G)","lp":104.72,"shortQty":-11,"foundQty":0},
+  {"id":9,"category":"Cream","ean":"8909106053380","altEans":"","name":"GLOW N LOVELY AYURVEDIC CREAM(50G)","lp":103.76,"shortQty":-11,"foundQty":0},
+  {"id":10,"category":"Face Wash","ean":"8901526593705","altEans":"","name":"GARNIER MEN TURB BRGHT FC WSH(150G)","lp":225.5,"shortQty":-10,"foundQty":0},
+  {"id":11,"category":"Face Wash","ean":"8906128100528","altEans":"","name":"MINIMALIST OAT EXT6% GNT CLN(120ML)","lp":171.19,"shortQty":-12,"foundQty":0},
+  {"id":12,"category":"Face Wash","ean":"8904417315141","altEans":"","name":"THE DERMA 2%SL CNM ANTACN FW(150ML)","lp":193.07,"shortQty":-10,"foundQty":0},
+  {"id":13,"category":"Face Wash","ean":"8901012189504","altEans":"","name":"CLEAN CLEAR FOAMING F WASH(100ML)","lp":144.55,"shortQty":-13,"foundQty":0},
+  {"id":14,"category":"Face Wash","ean":"8901030989865","altEans":"8909106090163","name":"PONDS BRIGHT BEAUTY FACE WASH(100G)","lp":138.75,"shortQty":-13,"foundQty":0},
+  {"id":15,"category":"Face Wash","ean":"8901138815431","altEans":"","name":"HIMALAYA PURIFY NEEM FACEWS (150ML)","lp":114.48,"shortQty":-13,"foundQty":0},
+  {"id":16,"category":"Face Wash","ean":"8901526593859","altEans":"","name":"GARNIER BRGHT COM VIT C FCWSH(150G)","lp":163.64,"shortQty":-9,"foundQty":0},
+  {"id":17,"category":"Face Wash","ean":"8906120589611","altEans":"","name":"PILGRIM 10 VITMN C FACE SERUM(30ML)","lp":191.32,"shortQty":-7,"foundQty":0},
+  {"id":18,"category":"Face Wash","ean":"8904417306248","altEans":"","name":"THE DERMA 1%KOJIC ACD DLY FW(100ML)","lp":118.78,"shortQty":-11,"foundQty":0},
+  {"id":19,"category":"Face Wash","ean":"8906087775645","altEans":"","name":"THE DERM CO 1%SALCY ACD G FW(100ML)","lp":115.52,"shortQty":-11,"foundQty":0},
+  {"id":20,"category":"Face Wash","ean":"8904417314298","altEans":"","name":"MAMAEARTH RICE FACE WASH(150ML)","lp":157.87,"shortQty":-8,"foundQty":0},
+  {"id":21,"category":"Face Wash","ean":"8909106062023","altEans":"","name":"SIMPLE REFRESHNG FACIAL WASH(125ML)","lp":174.95,"shortQty":-7,"foundQty":0},
+  {"id":22,"category":"Face Wash","ean":"8901138822477","altEans":"","name":"HIMALAYA PURI NEEM FACEWASH(200ML)","lp":169.91,"shortQty":-7,"foundQty":0},
+  {"id":23,"category":"Face Wash","ean":"8904352006395","altEans":"","name":"BIOTIQUE UBTAN N COLLGN FACWSH150ML","lp":127.12,"shortQty":-9,"foundQty":0},
+  {"id":24,"category":"Face Wash","ean":"8909106028371","altEans":"","name":"SIMPLE VITAMN C GLOW FC WASH(125ML)","lp":141.8,"shortQty":-8,"foundQty":0},
+  {"id":25,"category":"Face Wash","ean":"8901526592340","altEans":"","name":"GARNIER SERUM MASK SAKURA WHTE(28G)","lp":82.1,"shortQty":-13,"foundQty":0},
+  {"id":26,"category":"Face Wash","ean":"8904417300512","altEans":"","name":"MAMAEARTH UBTAN FACE WASH(150ML)","lp":171.23,"shortQty":-6,"foundQty":0},
+  {"id":27,"category":"Face Wash","ean":"8901012189535","altEans":"","name":"CLEAN N CLEAR FOAM FACE WASH(240ML)","lp":204.69,"shortQty":-5,"foundQty":0},
+  {"id":28,"category":"Shampoo","ean":"8909106026148","altEans":"","name":"TRESEMME KERATIN SMOOTH SHAMPOO-1L","lp":605.15,"shortQty":-3,"foundQty":0},
+  {"id":29,"category":"Shampoo","ean":"8901088736411","altEans":"","name":"PARACHUTE COCO MLK AL VR SHM(340ML)","lp":158.77,"shortQty":-10,"foundQty":0},
+  {"id":30,"category":"Shampoo","ean":"8901526603459","altEans":"","name":"LOREAL PARS HYLRN MOIST SHMP(340ML)","lp":298.93,"shortQty":-4,"foundQty":0},
+  {"id":31,"category":"Shampoo","ean":"8909106045026","altEans":"","name":"INDULEKHA BRNGHA HAR CLEANSR(580ML)","lp":458.14,"shortQty":-2,"foundQty":0},
+  {"id":32,"category":"Shampoo","ean":"8909106065970","altEans":"","name":"CLINIC PLS STRONG N LONG SHAMPO(1L)","lp":456.54,"shortQty":-2,"foundQty":0},
+  {"id":33,"category":"Shampoo","ean":"4987176201508","altEans":"4987176444134","name":"HEAD N SHO COL MT AT DRF SHM(625ML)","lp":397.48,"shortQty":-2,"foundQty":0},
+  {"id":34,"category":"Shampoo","ean":"8901526603435","altEans":"","name":"LOREAL PARS HYLRN MOISTR SHMPOO(1L)","lp":687.47,"shortQty":-1,"foundQty":0},
+  {"id":35,"category":"Shampoo","ean":"8909106035829","altEans":"","name":"DOVE INTENSE REPAIR SHAMPOO(1L)","lp":613.79,"shortQty":-1,"foundQty":0},
+  {"id":36,"category":"Lotion","ean":"8901030971839","altEans":"8909106056312, 8909106093577","name":"VASELINE DEP MOISTR BODY LOT(400ML)","lp":224.49,"shortQty":-8,"foundQty":0},
+  {"id":37,"category":"Lotion","ean":"8904256008198","altEans":"","name":"NIVEA BODY MILK NOUR LOTION(600ML)","lp":300.9,"shortQty":-5,"foundQty":0},
+  {"id":38,"category":"Lotion","ean":"8909106048287","altEans":"","name":"VASELINE CL SF FC BD LG MOST(100ML)","lp":150.37,"shortQty":-10,"foundQty":0},
+  {"id":39,"category":"Lotion","ean":"4005808725298","altEans":"","name":"NIVEA SKIN MILK LOTION(400ML)","lp":231.39,"shortQty":-6,"foundQty":0},
+  {"id":40,"category":"Lotion","ean":"8904256023405","altEans":"","name":"NIVEA BODY MILK NOURISHN LOT(120ML)","lp":76.12,"shortQty":-17,"foundQty":0},
+  {"id":41,"category":"Lotion","ean":"8909106093546","altEans":"","name":"VASELINE DEP MOISTR BODY LOT(200ML)","lp":144.61,"shortQty":-7,"foundQty":0},
+  {"id":42,"category":"Lotion","ean":"8906087775713","altEans":"","name":"THE DERM CO 1%HYLUR SUNS AQ GL(50G)","lp":252.39,"shortQty":-4,"foundQty":0},
+  {"id":43,"category":"Toothpaste","ean":"8901571010837","altEans":"","name":"SENSODYN REPAIR N PROTECT TP(70G)","lp":175.55,"shortQty":-8,"foundQty":0},
+  {"id":44,"category":"Chocolate","ean":"6221134030204","altEans":"","name":"BOUNTY CHOCOLATE(50G)","lp":65.21,"shortQty":-20,"foundQty":0},
+  {"id":45,"category":"Chocolate","ean":"8901058903164","altEans":"","name":"NESTLE KITKAT 4 FINGER(36.5G)","lp":24.97,"shortQty":-580,"foundQty":0},
+  {"id":46,"category":"Chocolate","ean":"8901058033045","altEans":"","name":"NESTLE KITKAT(15.4G)","lp":17.08,"shortQty":-320,"foundQty":0},
+  {"id":47,"category":"Chocolate","ean":"8902433005794","altEans":"","name":"SNICKERS BERRY WHP FLV CHOCOLT(40G)","lp":47.06,"shortQty":-154,"foundQty":0},
+  {"id":48,"category":"Chiller","ean":"8906001020431","altEans":"","name":"GO CHEESE PROCESSED PIZZA(200G)","lp":95.1,"shortQty":-11,"foundQty":0},
+  {"id":49,"category":"Chiller","ean":"8904083300021","altEans":"","name":"MILKYMIST PANEER(200G)","lp":74.0,"shortQty":-8,"foundQty":0}
+];
+
+let inventory = [];
+let dbConfig = JSON.parse(localStorage.getItem('short_tracker_db_config') || 'null');
+let html5QrCode = null;
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const saved = localStorage.getItem('short_tracker_data_v1');
+  if (saved) {
+    inventory = JSON.parse(saved);
+  } else {
+    inventory = JSON.parse(JSON.stringify(INITIAL_EXCEL_DATA));
+    saveLocal();
+  }
+  if (dbConfig && dbConfig.url) {
+    document.getElementById('firebaseUrlInput').value = dbConfig.url;
+    document.getElementById('firebaseAuthInput').value = dbConfig.auth || '';
+    await syncFromFirebase();
+  }
+  refreshUI();
+});
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+}
+
+function togglePanel(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('hidden');
+  const arrow = document.getElementById('entryPanelArrow');
+  if (arrow) arrow.textContent = el.classList.contains('hidden') ? '▶' : '▼';
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function saveLocal() {
+  localStorage.setItem('short_tracker_data_v1', JSON.stringify(inventory));
+}
+
+function calcRow(item) {
+  const lp = Number(item.lp) || 0;
+  let sQty = Number(item.shortQty) || 0;
+  if (sQty > 0) sQty = -Math.abs(sQty);
+  const fQty = Number(item.foundQty) || 0;
+  const shortVal = sQty * lp;
+  const foundVal = fQty * lp;
+  const diffQty = sQty + fQty;
+  const diffVal = diffQty * lp;
+  return { ...item, lp, shortQty: sQty, foundQty: fQty, shortVal, foundVal, diffQty, diffVal };
+}
+
+function fmtINR(num) {
+  const sign = num < 0 ? '-' : '';
+  return sign + '₹' + Math.abs(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function refreshUI() {
+  updateCategories();
+  renderTable();
+  updateKPIs();
+}
+
+function updateCategories() {
+  const cats = [...new Set(inventory.map(i => i.category).filter(Boolean))].sort();
+  const catFilter = document.getElementById('catFilter');
+  const current = catFilter.value;
+  catFilter.innerHTML = '<option value="ALL">All Categories (' + cats.length + ')</option>' +
+    cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  if (cats.includes(current)) catFilter.value = current;
+
+  const datalist = document.getElementById('catList');
+  datalist.innerHTML = cats.map(c => `<option value="${c}">`).join('');
+}
+
+function updateKPIs() {
+  let sQty = 0, sVal = 0, fQty = 0, fVal = 0, dQty = 0, dVal = 0;
+  const cats = new Set();
+  inventory.forEach(raw => {
+    const r = calcRow(raw);
+    cats.add(r.category);
+    sQty += r.shortQty; sVal += r.shortVal;
+    fQty += r.foundQty; fVal += r.foundVal;
+    dQty += r.diffQty; dVal += r.diffVal;
+  });
+  document.getElementById('kpiSkus').textContent = inventory.length;
+  document.getElementById('kpiCats').textContent = cats.size + ' Categories';
+  document.getElementById('kpiShortVal').textContent = fmtINR(sVal);
+  document.getElementById('kpiShortQty').textContent = sQty;
+  document.getElementById('kpiFoundVal').textContent = fmtINR(fVal);
+  document.getElementById('kpiFoundQty').textContent = '+' + fQty;
+  document.getElementById('kpiDiffVal').textContent = fmtINR(dVal);
+  document.getElementById('kpiDiffVal').className = 'kpi-val ' + (dVal < 0 ? 'neg' : (dVal > 0 ? 'pos' : ''));
+  document.getElementById('kpiDiffQty').textContent = dQty;
+}
+
+function getFilteredData() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const cat = document.getElementById('catFilter').value;
+  const status = document.getElementById('statusFilter').value;
+
+  return inventory.map(calcRow).filter(r => {
+    if (cat !== 'ALL' && r.category !== cat) return false;
+    if (status === 'SHORT_ONLY' && r.diffQty >= 0) return false;
+    if (status === 'FOUND_ANY' && r.foundQty <= 0) return false;
+    if (status === 'SETTLED' && r.diffQty !== 0) return false;
+    if (q) {
+      const hay = `${r.ean} ${r.altEans || ''} ${r.name} ${r.category}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderTable() {
+  const rows = getFilteredData();
+  const tbody = document.getElementById('tableBody');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="12" class="center" style="padding:20px;color:#6b7280;">No matching records found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((r, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td><span class="badge">${escapeHtml(r.category)}</span></td>
+      <td style="font-family:monospace;font-size:11.5px;">
+        ${escapeHtml(r.ean)}
+        ${r.altEans ? `<div style="font-size:10px;color:#6b7280;">Alt: ${escapeHtml(r.altEans)}</div>` : ''}
+      </td>
+      <td><strong>${escapeHtml(r.name)}</strong></td>
+      <td class="num">${r.lp.toFixed(2)}</td>
+      <td class="num neg">${r.shortQty}</td>
+      <td class="num neg">${r.shortVal.toFixed(2)}</td>
+      <td class="num">
+        <input type="number" class="inline-found" value="${r.foundQty}" min="0"
+          onchange="updateFoundInline(${r.id}, this.value)" title="Enter Found Qty">
+      </td>
+      <td class="num pos">${r.foundVal > 0 ? '+' + r.foundVal.toFixed(2) : '0.00'}</td>
+      <td class="num ${r.diffQty < 0 ? 'neg' : (r.diffQty > 0 ? 'pos' : 'zero')}">${r.diffQty}</td>
+      <td class="num ${r.diffVal < 0 ? 'neg' : (r.diffVal > 0 ? 'pos' : 'zero')}">${r.diffVal.toFixed(2)}</td>
+      <td class="center" style="white-space:nowrap;">
+        <button class="btn btn-outline" style="padding:3px 6px;font-size:11px;" onclick="openDetailModal(${r.id})" title="View / Edit Details">👁️</button>
+        <button class="btn btn-outline" style="padding:3px 6px;font-size:11px;color:#dc2626;" onclick="deleteEntry(${r.id})" title="Delete Entry">🗑️</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function updateLivePreview() {
+  const lp = parseFloat(document.getElementById('inLp').value) || 0;
+  let sQty = parseInt(document.getElementById('inShortQty').value) || 0;
+  if (sQty > 0) sQty = -Math.abs(sQty);
+  const fQty = parseInt(document.getElementById('inFoundQty').value) || 0;
+
+  const sVal = sQty * lp;
+  const fVal = fQty * lp;
+  const dQty = sQty + fQty;
+  const dVal = dQty * lp;
+
+  document.getElementById('prevShortVal').textContent = fmtINR(sVal);
+  document.getElementById('prevFoundVal').textContent = '+' + fmtINR(fVal);
+  document.getElementById('prevDiffQty').textContent = dQty;
+  const dvEl = document.getElementById('prevDiffVal');
+  dvEl.textContent = fmtINR(dVal);
+  dvEl.className = dVal < 0 ? 'neg' : (dVal > 0 ? 'pos' : '');
+}
+
+async function lookupBarcode() {
+  const ean = document.getElementById('inEan').value.trim();
+  const statusEl = document.getElementById('lookupStatus');
+  if (!ean) { showToast('Please enter or scan a barcode first.'); return; }
+
+  const existing = inventory.find(i => i.ean === ean || (i.altEans && i.altEans.includes(ean)));
+  if (existing) {
+    document.getElementById('inCat').value = existing.category;
+    document.getElementById('inName').value = existing.name;
+    document.getElementById('inLp').value = existing.lp;
+    updateLivePreview();
+    statusEl.textContent = '✅ Found in your existing master list!';
+    showToast('Product loaded from your database.');
+    return;
+  }
+
+  statusEl.textContent = '⏳ Searching online barcode databases...';
+  const endpoints = [
+    `https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(ean)}.json`,
+    `https://world.openbeautyfacts.org/api/v0/product/${encodeURIComponent(ean)}.json`
+  ];
+
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status === 1 && data.product) {
+          const p = data.product;
+          const pName = (p.product_name || p.product_name_en || p.brands || '').toUpperCase();
+          const pCat = (p.categories_tags && p.categories_tags[0]) ? p.categories_tags[0].replace('en:', '').replace(/-/g, ' ') : '';
+          if (pName) {
+            document.getElementById('inName').value = pName;
+            if (pCat && !document.getElementById('inCat').value) {
+              document.getElementById('inCat').value = pCat.charAt(0).toUpperCase() + pCat.slice(1);
+            }
+            statusEl.textContent = '🌐 Found online! Please enter LP & Qty.';
+            showToast('Online product details fetched!');
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  statusEl.textContent = 'ℹ️ Not found online — please enter Product Name, Category & LP manually.';
+  document.getElementById('inName').focus();
+}
+
+function startScanner() {
+  const box = document.getElementById('scannerBox');
+  box.style.display = 'block';
+  html5QrCode = new Html5Qrcode("reader");
+  html5QrCode.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: { width: 240, height: 120 } },
+    (decodedText) => {
+      document.getElementById('inEan').value = decodedText;
+      stopScanner();
+      lookupBarcode();
+    }
+  ).catch(() => {
+    showToast('Camera access denied or unavailable.');
+    box.style.display = 'none';
+  });
+}
+
+function stopScanner() {
+  if (html5QrCode) {
+    html5QrCode.stop().then(() => { document.getElementById('scannerBox').style.display = 'none'; }).catch(() => {});
+  }
+}
+
+async function saveProductEntry() {
+  const ean = document.getElementById('inEan').value.trim();
+  const category = document.getElementById('inCat').value.trim() || 'General';
+  const name = document.getElementById('inName').value.trim();
+  const lp = parseFloat(document.getElementById('inLp').value);
+  let shortQty = parseInt(document.getElementById('inShortQty').value) || 0;
+  const foundQty = parseInt(document.getElementById('inFoundQty').value) || 0;
+
+  if (!ean || !name || isNaN(lp) || lp <= 0) {
+    showToast('⚠️ Please fill Barcode, Article Name, and valid LP.');
+    return;
+  }
+  if (shortQty > 0) shortQty = -Math.abs(shortQty);
+
+  const existingIdx = inventory.findIndex(i => i.ean === ean);
+  if (existingIdx >= 0) {
+    if (!confirm(`Barcode ${ean} already exists (${inventory[existingIdx].name}). Update it?`)) return;
+    inventory[existingIdx] = { ...inventory[existingIdx], category, name, lp, shortQty, foundQty, updatedAt: new Date().toISOString() };
+  } else {
+    const maxId = inventory.reduce((m, i) => Math.max(m, i.id || 0), 0);
+    inventory.unshift({ id: maxId + 1, category, ean, altEans: '', name, lp, shortQty, foundQty, updatedAt: new Date().toISOString() });
+  }
+
+  saveLocal();
+  await pushLocalToFirebase(true);
+  refreshUI();
+
+  document.getElementById('inEan').value = '';
+  document.getElementById('inName').value = '';
+  document.getElementById('inLp').value = '';
+  document.getElementById('inShortQty').value = '';
+  document.getElementById('inFoundQty').value = '0';
+  document.getElementById('lookupStatus').textContent = '';
+  updateLivePreview();
+  showToast('✅ Product entry saved!');
+}
+
+async function updateFoundInline(id, val) {
+  const idx = inventory.findIndex(i => i.id === id);
+  if (idx === -1) return;
+  inventory[idx].foundQty = Math.max(0, parseInt(val) || 0);
+  inventory[idx].updatedAt = new Date().toISOString();
+  saveLocal();
+  await pushLocalToFirebase(true);
+  refreshUI();
+  showToast('Updated Found Qty & Variance!');
+}
+
+function openDetailModal(id) {
+  const raw = inventory.find(i => i.id === id);
+  if (!raw) return;
+  const r = calcRow(raw);
+  document.getElementById('detailContent').innerHTML = `
+    <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+      <div class="field"><label>Barcode / EAN</label><input id="edEan" value="${escapeHtml(r.ean)}"></div>
+      <div class="field"><label>Category</label><input id="edCat" value="${escapeHtml(r.category)}"></div>
+      <div class="field" style="grid-column:span 2;"><label>Article Name</label><input id="edName" value="${escapeHtml(r.name)}"></div>
+      <div class="field"><label>LP (₹)</label><input type="number" step="0.01" id="edLp" value="${r.lp}"></div>
+      <div class="field"><label>Short Qty</label><input type="number" id="edShort" value="${r.shortQty}"></div>
+      <div class="field"><label>Found Qty</label><input type="number" id="edFound" value="${r.foundQty}"></div>
+      <div class="field"><label>Alt Barcodes</label><input id="edAlt" value="${escapeHtml(r.altEans || '')}"></div>
+    </div>
+    <div style="background:#f8fafc;padding:10px;border-radius:6px;margin-top:10px;font-size:12px;line-height:1.6;">
+      <div><strong>Initial Short Value:</strong> <span class="neg">${fmtINR(r.shortVal)}</span> (${r.shortQty} units)</div>
+      <div><strong>Found Value:</strong> <span class="pos">+${fmtINR(r.foundVal)}</span> (+${r.foundQty} units)</div>
+      <div><strong>Final Net Diff:</strong> <strong>${r.diffQty} units</strong> | <strong>${fmtINR(r.diffVal)}</strong></div>
+    </div>
+    <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn btn-outline" onclick="closeModal('detailModal')">Cancel</button>
+      <button class="btn btn-green" onclick="saveDetailEdit(${r.id})">💾 Save Changes</button>
+    </div>
+  `;
+  openModal('detailModal');
+}
+
+async function saveDetailEdit(id) {
+  const idx = inventory.findIndex(i => i.id === id);
+  if (idx === -1) return;
+  let sQty = parseInt(document.getElementById('edShort').value) || 0;
+  if (sQty > 0) sQty = -Math.abs(sQty);
+
+  inventory[idx] = {
+    ...inventory[idx],
+    ean: document.getElementById('edEan').value.trim(),
+    category: document.getElementById('edCat').value.trim() || 'General',
+    name: document.getElementById('edName').value.trim(),
+    lp: parseFloat(document.getElementById('edLp').value) || 0,
+    shortQty: sQty,
+    foundQty: Math.max(0, parseInt(document.getElementById('edFound').value) || 0),
+    altEans: document.getElementById('edAlt').value.trim(),
+    updatedAt: new Date().toISOString()
+  };
+  saveLocal();
+  await pushLocalToFirebase(true);
+  closeModal('detailModal');
+  refreshUI();
+  showToast('Entry updated!');
+}
+
+async function deleteEntry(id) {
+  const item = inventory.find(i => i.id === id);
+  if (!item) return;
+  if (!confirm(`Are you sure you want to delete "${item.name}" (${item.ean})?`)) return;
+  inventory = inventory.filter(i => i.id !== id);
+  saveLocal();
+  await pushLocalToFirebase(true);
+  refreshUI();
+  showToast('Entry deleted.');
+}
+
+async function resetToExcelDefault() {
+  if (!confirm('Reset all rows back to the original 49 items from D short file.xlsx?')) return;
+  inventory = JSON.parse(JSON.stringify(INITIAL_EXCEL_DATA));
+  saveLocal();
+  await pushLocalToFirebase(true);
+  refreshUI();
+  showToast('Reset to initial 49 items.');
+}
+
+async function handleExcelImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const data = await file.arrayBuffer();
+  const wb = XLSX.read(data);
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+  let added = 0, updated = 0;
+  let maxId = inventory.reduce((m, i) => Math.max(m, i.id || 0), 0);
+
+  json.forEach(row => {
+    const keys = Object.keys(row);
+    const findCol = (names) => {
+      const k = keys.find(key => names.some(n => key.trim().toLowerCase() === n.toLowerCase()));
+      return k ? row[k] : '';
+    };
+    const ean = String(findCol(['ean', 'barcode', 'ean/barcode'])).split(/\r?\n/)[0].trim();
+    const name = String(findCol(['article name', 'name', 'product', 'desc'])).trim();
+    const cat = String(findCol(['category', 'cat'])).trim() || 'General';
+    const lp = parseFloat(findCol(['lp', 'price', 'rate'])) || 0;
+    let shortQty = parseInt(findCol(['short qty', 'short', 'qty'])) || 0;
+    const foundQty = parseInt(findCol(['found', 'found qty'])) || 0;
+
+    if (!ean || !name || ean.toLowerCase() === 'ean') return;
+    if (shortQty > 0) shortQty = -Math.abs(shortQty);
+
+    const idx = inventory.findIndex(i => i.ean === ean);
+    if (idx >= 0) {
+      inventory[idx] = { ...inventory[idx], category: cat, name, lp: lp || inventory[idx].lp, shortQty, foundQty };
+      updated++;
+    } else {
+      maxId++;
+      inventory.push({ id: maxId, category: cat, ean, altEans: '', name, lp, shortQty, foundQty });
+      added++;
+    }
+  });
+
+  saveLocal();
+  await pushLocalToFirebase(true);
+  refreshUI();
+  e.target.value = '';
+  showToast(`Excel Imported: ${added} added, ${updated} updated.`);
+}
+
+function buildSummaryReportText(rows) {
+  let sQty = 0, sVal = 0, fQty = 0, fVal = 0, dQty = 0, dVal = 0;
+  rows.forEach(r => {
+    sQty += r.shortQty; sVal += r.shortVal;
+    fQty += r.foundQty; fVal += r.foundVal;
+    dQty += r.diffQty; dVal += r.diffVal;
+  });
+  const dateStr = new Date().toLocaleDateString('en-IN');
+  const lines = [
+    `*📦 STOCK SHORT & VARIANCE REPORT (${dateStr})*`,
+    `Total Items: ${rows.length}`,
+    `Initial Short: ${sQty} pcs | ${fmtINR(sVal)}`,
+    `Found Qty: +${fQty} pcs | +${fmtINR(fVal)}`,
+    `*Net Balance Diff: ${dQty} pcs | ${fmtINR(dVal)}*`,
+    `--------------------------------`
+  ];
+  rows.slice(0, 35).forEach((r, i) => {
+    lines.push(`${i + 1}. ${r.name} (${r.ean})\n   LP: ₹${r.lp.toFixed(2)} | Short: ${r.shortQty} | Found: ${r.foundQty} | Diff: ${r.diffQty} (${fmtINR(r.diffVal)})`);
+  });
+  if (rows.length > 35) lines.push(`...and ${rows.length - 35} more items.`);
+  return lines.join('\n');
+}
+
+function shareWhatsAppText() {
+  window.open(`https://wa.me/?text=${encodeURIComponent(buildSummaryReportText(getFilteredData()))}`, '_blank');
+}
+
+function shareEmail() {
+  const rows = getFilteredData();
+  const subject = `Stock Short & Variance Report - ${new Date().toLocaleDateString('en-IN')}`;
+  const body = buildSummaryReportText(rows).replace(/\*/g, '');
+  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+async function exportExcel(alsoShareWA = false) {
+  const rows = getFilteredData();
+  const sheetData = rows.map((r, i) => ({
+    'Sr No': i + 1, 'Category': r.category, 'EAN': r.ean, 'Article Name': r.name,
+    'LP': Number(r.lp.toFixed(2)), 'Short Qty': r.shortQty, 'Short Value': Number(r.shortVal.toFixed(2)),
+    'Found Qty': r.foundQty, 'Found Value': Number(r.foundVal.toFixed(2)),
+    'Diff Qty': r.diffQty, 'Diff Value': Number(r.diffVal.toFixed(2))
+  }));
+  const ws = XLSX.utils.json_to_sheet(sheetData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Short_Variance_Report');
+  const fileName = `Stock_Short_Report_${new Date().toISOString().slice(0,10)}.xlsx`;
+  const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const file = new File([wbOut], fileName, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+  if (alsoShareWA && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ title: 'Stock Short Excel Report', files: [file] }); return; } catch (e) {}
+  }
+  XLSX.writeFile(wb, fileName);
+  showToast('📊 Excel file downloaded! Attach it in WhatsApp/Email.');
+  if (alsoShareWA) setTimeout(() => shareWhatsAppText(), 600);
+}
+
+async function exportPDF(alsoShareWA = false) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF('l', 'mm', 'a4');
+  const rows = getFilteredData();
+  let sVal = 0, fVal = 0, dVal = 0;
+  rows.forEach(r => { sVal += r.shortVal; fVal += r.foundVal; dVal += r.diffVal; });
+
+  doc.setFontSize(14);
+  doc.text('Stock Short & Variance Report', 14, 14);
+  doc.setFontSize(9.5);
+  doc.text(`Date: ${new Date().toLocaleDateString('en-IN')} | Items: ${rows.length} | Short Val: Rs.${sVal.toFixed(2)} | Found Val: Rs.${fVal.toFixed(2)} | Net Diff Val: Rs.${dVal.toFixed(2)}`, 14, 20);
+
+  doc.autoTable({
+    startY: 25,
+    head: [['#', 'Category', 'EAN', 'Article Name', 'LP', 'Short', 'Short Val', 'Found', 'Found Val', 'Diff', 'Diff Val']],
+    body: rows.map((r, i) => [i + 1, r.category, r.ean, r.name, r.lp.toFixed(2), r.shortQty, r.shortVal.toFixed(2), r.foundQty, r.foundVal.toFixed(2), r.diffQty, r.diffVal.toFixed(2)]),
+    styles: { fontSize: 7.5, cellPadding: 1.8 },
+    headStyles: { fillColor: [30, 58, 138] }
+  });
+
+  const fileName = `Stock_Short_Report_${new Date().toISOString().slice(0,10)}.pdf`;
+  const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' });
+  if (alsoShareWA && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ title: 'Stock Short PDF Report', files: [file] }); return; } catch (e) {}
+  }
+  doc.save(fileName);
+  showToast('📄 PDF downloaded! Attach it in WhatsApp/Email.');
+  if (alsoShareWA) setTimeout(() => shareWhatsAppText(), 600);
+}
+
+function setDbStatus(online, label) {
+  const dot = document.getElementById('dbDot');
+  const txt = document.getElementById('dbStatusText');
+  dot.classList.toggle('online', !!online);
+  txt.textContent = label || (online ? 'Online Cloud DB Connected' : 'Local Storage (Offline)');
+}
+
+async function connectFirebase() {
+  const url = document.getElementById('firebaseUrlInput').value.trim().replace(/\/$/, '');
+  const auth = document.getElementById('firebaseAuthInput').value.trim();
+  if (!url || !url.startsWith('http')) { showToast('Please enter a valid Firebase Realtime Database URL.'); return; }
+  dbConfig = { url, auth };
+  localStorage.setItem('short_tracker_db_config', JSON.stringify(dbConfig));
+  closeModal('dbModal');
+  await syncFromFirebase();
+}
+
+function disconnectFirebase() {
+  dbConfig = null;
+  localStorage.removeItem('short_tracker_db_config');
+  setDbStatus(false);
+  closeModal('dbModal');
+  showToast('Disconnected from Cloud DB. Using Local Storage.');
+}
+
+function getFirebaseEndpoint() {
+  if (!dbConfig || !dbConfig.url) return null;
+  const authParam = dbConfig.auth ? `?auth=${encodeURIComponent(dbConfig.auth)}` : '';
+  return `${dbConfig.url}/stock_short_inventory.json${authParam}`;
+}
+
+async function syncFromFirebase() {
+  const endpoint = getFirebaseEndpoint();
+  if (!endpoint) return;
+  try {
+    const res = await fetch(endpoint);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const cloudData = await res.json();
+    if (Array.isArray(cloudData) && cloudData.length > 0) {
+      inventory = cloudData;
+      saveLocal();
+      refreshUI();
+      setDbStatus(true, 'Cloud DB Synced');
+      showToast('☁️ Synced from Online Database!');
+    } else {
+      await pushLocalToFirebase(true);
+      setDbStatus(true, 'Cloud DB Connected');
+    }
+  } catch (err) {
+    setDbStatus(false, 'Cloud Sync Error');
+    showToast('⚠️ Could not reach Firebase URL. Check rules/URL.');
+  }
+}
+
+async function pushLocalToFirebase(silent = false) {
+  const endpoint = getFirebaseEndpoint();
+  if (!endpoint) return;
+  try {
+    const res = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(inventory) });
+    if (!res.ok) throw new Error('Failed');
+    setDbStatus(true, 'Cloud DB Saved');
+    if (!silent) showToast('☁️ All data saved to Online Database!');
+  } catch (err) {
+    setDbStatus(false, 'Cloud Save Failed');
+    if (!silent) showToast('⚠️ Cloud save failed.');
+  }
+}
+</script>
+</body>
+</html>
