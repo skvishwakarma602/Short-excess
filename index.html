@@ -77,6 +77,7 @@
 
   .container { max-width: 1400px; margin: 12px auto; padding: 0 12px; }
 
+  /* Compact Clickable KPI Cards (Original Size) */
   .kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -87,9 +88,14 @@
     background: var(--card);
     border-radius: 8px;
     padding: 10px 12px;
+    border: none;
     border-left: 4px solid var(--primary);
     box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    cursor: pointer;
+    text-align: left;
+    transition: opacity 0.15s;
   }
+  .kpi-card:hover { opacity: 0.92; }
   .kpi-card.red { border-left-color: var(--danger); }
   .kpi-card.green { border-left-color: var(--accent); }
   .kpi-card.amber { border-left-color: var(--warning); }
@@ -127,6 +133,7 @@
     align-items: end;
   }
   .field { display: flex; flex-direction: column; gap: 3px; }
+  .field.ean-field { grid-column: span 2; min-width: 220px; }
   .field label { font-size: 11px; font-weight: 600; color: var(--muted); }
   .field input, .field select {
     padding: 6px 8px;
@@ -134,8 +141,15 @@
     border-radius: 5px;
     font-size: 12.5px;
     width: 100%;
+    background: #fff;
   }
-  .field input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(30,58,138,0.12); }
+  .ean-input {
+    min-width: 185px;
+    font-family: monospace;
+    letter-spacing: 0.8px;
+    font-weight: 600;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px rgba(30,58,138,0.12); }
   .input-group { display: flex; gap: 4px; }
   .calc-preview {
     background: var(--primary-light);
@@ -149,6 +163,41 @@
     font-size: 12px;
     align-items: center;
     justify-content: space-between;
+  }
+
+  /* Compact Barcode Scanner Box (Appears at TOP of Entry Panel) */
+  .scanner-box {
+    display: none;
+    width: 256px;
+    margin-bottom: 10px;
+    padding: 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #0f172a;
+  }
+  #reader {
+    width: 244px;
+    height: 148px;
+    overflow: hidden;
+    border-radius: 6px;
+    border: none !important;
+  }
+  #reader img, #reader__dashboard_section, #reader__header_message, #reader__scan_region > br {
+    display: none !important;
+  }
+  #reader video {
+    width: 100% !important;
+    height: 148px !important;
+    object-fit: cover !important;
+    border-radius: 6px;
+  }
+  .scanner-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 5px;
+    color: #e2e8f0;
+    font-size: 11px;
   }
 
   .toolbar {
@@ -169,6 +218,7 @@
     border: 1px solid #cbd5e1;
     border-radius: 5px;
     font-size: 12px;
+    background: #fff;
   }
   .share-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 
@@ -191,6 +241,15 @@
     white-space: nowrap;
     z-index: 10;
   }
+  thead tr.sum-row th {
+    top: 32px;
+    background: #fef3c7;
+    color: #111827;
+    border-top: 2px solid #d97706;
+    border-bottom: 2px solid #94a3b8;
+    font-weight: 700;
+    z-index: 9;
+  }
   tbody td {
     padding: 6px 7px;
     border-bottom: 1px solid var(--border);
@@ -210,6 +269,16 @@
     font-weight: 600;
     background: #e2e8f0;
     color: #334155;
+  }
+  .badge-new {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    background: #dbeafe;
+    color: #1d4ed8;
   }
   .inline-found {
     width: 58px;
@@ -243,6 +312,7 @@
     padding: 16px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.2);
   }
+  .modal.modal-wide { max-width: 920px; }
   .modal-head {
     display: flex;
     justify-content: space-between;
@@ -253,7 +323,6 @@
   }
   .modal-head h3 { font-size: 15px; color: var(--primary); }
   .close-btn { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--muted); }
-  #reader { width: 100%; margin-top: 8px; border-radius: 6px; overflow: hidden; }
   .toast {
     position: fixed;
     bottom: 16px;
@@ -289,27 +358,28 @@
 </header>
 
 <div class="container">
+  <!-- Compact Clickable KPI Cards -->
   <div class="kpi-grid">
-    <div class="kpi-card">
+    <button type="button" class="kpi-card" onclick="openKpiReport('ALL')" title="Click for full SKU report">
       <div class="kpi-title">Total SKUs / Articles</div>
       <div class="kpi-val" id="kpiSkus">0</div>
       <div class="kpi-sub" id="kpiCats">0 Categories</div>
-    </div>
-    <div class="kpi-card red">
+    </button>
+    <button type="button" class="kpi-card red" onclick="openKpiReport('SHORT')" title="Click for initial short report">
       <div class="kpi-title">Initial Short Qty & Value</div>
       <div class="kpi-val neg" id="kpiShortVal">₹0.00</div>
       <div class="kpi-sub">Qty: <strong id="kpiShortQty">0</strong></div>
-    </div>
-    <div class="kpi-card green">
+    </button>
+    <button type="button" class="kpi-card green" onclick="openKpiReport('FOUND')" title="Click for found quantity report">
       <div class="kpi-title">Found (Recovered) Qty & Value</div>
       <div class="kpi-val pos" id="kpiFoundVal">₹0.00</div>
       <div class="kpi-sub">Qty: <strong id="kpiFoundQty">0</strong></div>
-    </div>
-    <div class="kpi-card amber">
+    </button>
+    <button type="button" class="kpi-card amber" onclick="openKpiReport('DIFF')" title="Click for net balance diff report">
       <div class="kpi-title">Net Balance Diff (Short + Found)</div>
       <div class="kpi-val" id="kpiDiffVal">₹0.00</div>
       <div class="kpi-sub">Net Diff Qty: <strong id="kpiDiffQty">0</strong></div>
-    </div>
+    </button>
   </div>
 
   <div class="panel">
@@ -318,19 +388,31 @@
       <span id="entryPanelArrow">▼</span>
     </div>
     <div class="panel-body" id="entryPanel">
+      <div class="scanner-box" id="scannerBox">
+        <div id="reader"></div>
+        <div class="scanner-footer">
+          <span>Align barcode inside box</span>
+          <button class="btn btn-red" style="padding:2px 8px; font-size:11px;" type="button" onclick="stopScanner()">Close</button>
+        </div>
+      </div>
+
       <div class="form-grid">
-        <div class="field">
-          <label>Barcode / EAN *</label>
+        <div class="field ean-field">
+          <label>Barcode / EAN (Numeric, 13+ digits) *</label>
           <div class="input-group">
-            <input type="text" id="inEan" placeholder="Scan or type EAN" onkeydown="if(event.key==='Enter') lookupBarcode()">
+            <input type="text" id="inEan" class="ean-input" inputmode="numeric" maxlength="20"
+              placeholder="e.g. 8906128100139" oninput="sanitizeBarcodeInput(this)"
+              onkeydown="if(event.key==='Enter') lookupBarcode()">
             <button class="btn btn-blue" type="button" onclick="lookupBarcode()" title="Search Local & Online Database">🔍</button>
-            <button class="btn btn-outline" type="button" onclick="startScanner()" title="Camera Barcode Scan">📷</button>
+            <button class="btn btn-outline" type="button" onclick="toggleScanner()" title="Compact Camera Barcode Scan">📷</button>
           </div>
         </div>
         <div class="field">
-          <label>Category *</label>
-          <input type="text" id="inCat" list="catList" placeholder="e.g. Cream, Lotion">
-          <datalist id="catList"></datalist>
+          <label>Category (Registered + Manual) *</label>
+          <select id="inCatSelect" onchange="handleCategorySelectChange()">
+            <option value="">-- Select Registered Category --</option>
+          </select>
+          <input type="text" id="inCatManual" placeholder="Type new category name" style="display:none; margin-top:4px;">
         </div>
         <div class="field" style="grid-column: span 2;">
           <label>Article / Product Name *</label>
@@ -353,11 +435,6 @@
         </div>
       </div>
 
-      <div id="scannerBox" style="display:none; max-width:340px; margin-top:8px;">
-        <div id="reader"></div>
-        <button class="btn btn-red" style="margin-top:5px;" onclick="stopScanner()">Stop Camera</button>
-      </div>
-
       <div class="calc-preview">
         <div><strong>Short Value:</strong> <span id="prevShortVal" class="neg">₹0.00</span></div>
         <div><strong>Found Value:</strong> <span id="prevFoundVal" class="pos">₹0.00</span></div>
@@ -376,16 +453,18 @@
       </select>
       <select id="statusFilter" onchange="renderTable()">
         <option value="ALL">All Items</option>
+        <option value="RECENT">Recently Added</option>
         <option value="SHORT_ONLY">Pending Short (Diff &lt; 0)</option>
         <option value="FOUND_ANY">With Found Qty (&gt; 0)</option>
         <option value="SETTLED">Fully Recovered (Diff = 0)</option>
+        <option value="DIFF_ASC">Diff Value: Smallest to Largest</option>
+        <option value="DIFF_DESC">Diff Value: Largest to Smallest</option>
       </select>
     </div>
     <div class="share-actions">
-      <button class="btn btn-wa" onclick="shareWhatsAppText()">📲 WhatsApp Report</button>
-      <button class="btn btn-green" onclick="exportExcel(true)">📊 Excel + WhatsApp</button>
+      <button class="btn btn-wa" onclick="shareWhatsAppExcelDirect()">📊 WhatsApp Excel</button>
+      <button class="btn btn-blue" onclick="shareEmailExcelDirect()">✉️ Email Excel</button>
       <button class="btn btn-red" onclick="exportPDF(true)">📄 PDF + WhatsApp</button>
-      <button class="btn btn-blue" onclick="shareEmail()">✉️ Email Report</button>
     </div>
   </div>
 
@@ -406,9 +485,51 @@
           <th class="num">Diff Value (₹)</th>
           <th class="center">Action</th>
         </tr>
+        <tr class="sum-row">
+          <th colspan="4">SUM TOTAL (All Details: Category / EAN / Article)</th>
+          <th class="num" id="sumLp">0.00</th>
+          <th class="num neg" id="sumShortQty">0</th>
+          <th class="num neg" id="sumShortVal">0.00</th>
+          <th class="num pos" id="sumFoundQty">0</th>
+          <th class="num pos" id="sumFoundVal">0.00</th>
+          <th class="num" id="sumDiffQty">0</th>
+          <th class="num" id="sumDiffVal">0.00</th>
+          <th class="center">SUM</th>
+        </tr>
       </thead>
       <tbody id="tableBody"></tbody>
     </table>
+  </div>
+</div>
+
+<!-- KPI Detail Report Modal -->
+<div class="modal-backdrop" id="kpiReportModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="kpiReportTitle">📊 Detail Report</h3>
+      <button class="close-btn" onclick="closeModal('kpiReportModal')">✕</button>
+    </div>
+    <div id="kpiReportSummary" style="margin-bottom:10px; font-size:12.5px; background:#f8fafc; padding:10px; border-radius:6px; border:1px solid var(--border);"></div>
+    <div class="table-wrap" style="max-height:55vh;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Category</th>
+            <th>EAN</th>
+            <th>Article Name</th>
+            <th class="num">LP (₹)</th>
+            <th class="num">Short Qty</th>
+            <th class="num">Short Val (₹)</th>
+            <th class="num">Found Qty</th>
+            <th class="num">Found Val (₹)</th>
+            <th class="num">Diff Qty</th>
+            <th class="num">Diff Val (₹)</th>
+          </tr>
+        </thead>
+        <tbody id="kpiReportBody"></tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -512,8 +633,10 @@ const INITIAL_EXCEL_DATA = [
 ];
 
 let inventory = [];
+let customCategories = JSON.parse(localStorage.getItem('short_tracker_categories_v1') || '[]');
 let dbConfig = JSON.parse(localStorage.getItem('short_tracker_db_config') || 'null');
 let html5QrCode = null;
+let isScanning = false;
 
 window.addEventListener('DOMContentLoaded', async () => {
   const saved = localStorage.getItem('short_tracker_data_v1');
@@ -531,12 +654,16 @@ window.addEventListener('DOMContentLoaded', async () => {
   refreshUI();
 });
 
+function sanitizeBarcodeInput(el) {
+  el.value = el.value.replace(/\D+/g, '');
+}
+
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.style.display = 'block';
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+  window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3400);
 }
 
 function togglePanel(id) {
@@ -551,6 +678,42 @@ function closeModal(id) { document.getElementById(id).classList.remove('open'); 
 
 function saveLocal() {
   localStorage.setItem('short_tracker_data_v1', JSON.stringify(inventory));
+  localStorage.setItem('short_tracker_categories_v1', JSON.stringify(customCategories));
+}
+
+function registerCategory(cat) {
+  const clean = String(cat || '').trim();
+  if (!clean) return;
+  if (!customCategories.some(c => c.toLowerCase() === clean.toLowerCase())) {
+    customCategories.push(clean);
+    saveLocal();
+  }
+}
+
+function getAllCategories() {
+  const set = new Map();
+  INITIAL_EXCEL_DATA.forEach(i => { if (i.category) set.set(i.category.toLowerCase(), i.category); });
+  customCategories.forEach(c => { if (c) set.set(c.toLowerCase(), c); });
+  inventory.forEach(i => { if (i.category) set.set(i.category.toLowerCase(), i.category); });
+  return [...set.values()].sort((a, b) => a.localeCompare(b));
+}
+
+function handleCategorySelectChange() {
+  const sel = document.getElementById('inCatSelect');
+  const manual = document.getElementById('inCatManual');
+  if (sel.value === '__OTHER__') {
+    manual.style.display = 'block';
+    manual.focus();
+  } else {
+    manual.style.display = 'none';
+    manual.value = '';
+  }
+}
+
+function getSelectedEntryCategory() {
+  const sel = document.getElementById('inCatSelect');
+  const manual = document.getElementById('inCatManual');
+  return sel.value === '__OTHER__' ? manual.value.trim() : sel.value.trim();
 }
 
 function calcRow(item) {
@@ -577,15 +740,21 @@ function refreshUI() {
 }
 
 function updateCategories() {
-  const cats = [...new Set(inventory.map(i => i.category).filter(Boolean))].sort();
+  const cats = getAllCategories();
   const catFilter = document.getElementById('catFilter');
-  const current = catFilter.value;
+  const currentFilter = catFilter.value;
   catFilter.innerHTML = '<option value="ALL">All Categories (' + cats.length + ')</option>' +
-    cats.map(c => `<option value="${c}">${c}</option>`).join('');
-  if (cats.includes(current)) catFilter.value = current;
+    cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  if (cats.includes(currentFilter)) catFilter.value = currentFilter;
 
-  const datalist = document.getElementById('catList');
-  datalist.innerHTML = cats.map(c => `<option value="${c}">`).join('');
+  const catSelect = document.getElementById('inCatSelect');
+  const currentEntry = catSelect.value;
+  catSelect.innerHTML = '<option value="">-- Select Registered Category --</option>' +
+    cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('') +
+    '<option value="__OTHER__">➕ Other (Type Manually)</option>';
+  if (currentEntry === '__OTHER__' || cats.includes(currentEntry)) {
+    catSelect.value = currentEntry;
+  }
 }
 
 function updateKPIs() {
@@ -609,13 +778,35 @@ function updateKPIs() {
   document.getElementById('kpiDiffQty').textContent = dQty;
 }
 
+function updateSumRow(rows) {
+  let lp = 0, sQty = 0, sVal = 0, fQty = 0, fVal = 0, dQty = 0, dVal = 0;
+  rows.forEach(r => {
+    lp += r.lp; sQty += r.shortQty; sVal += r.shortVal;
+    fQty += r.foundQty; fVal += r.foundVal; dQty += r.diffQty; dVal += r.diffVal;
+  });
+  document.getElementById('sumLp').textContent = lp.toFixed(2);
+  document.getElementById('sumShortQty').textContent = sQty;
+  document.getElementById('sumShortVal').textContent = sVal.toFixed(2);
+  document.getElementById('sumFoundQty').textContent = '+' + fQty;
+  document.getElementById('sumFoundVal').textContent = '+' + fVal.toFixed(2);
+  document.getElementById('sumDiffQty').textContent = dQty;
+  const dEl = document.getElementById('sumDiffVal');
+  dEl.textContent = dVal.toFixed(2);
+  dEl.className = 'num ' + (dVal < 0 ? 'neg' : (dVal > 0 ? 'pos' : 'zero'));
+}
+
+function isRecentItem(item) {
+  return Boolean(item.isNew || item.createdAt);
+}
+
 function getFilteredData() {
   const q = document.getElementById('searchInput').value.trim().toLowerCase();
   const cat = document.getElementById('catFilter').value;
   const status = document.getElementById('statusFilter').value;
 
-  return inventory.map(calcRow).filter(r => {
+  let rows = inventory.map(calcRow).filter(r => {
     if (cat !== 'ALL' && r.category !== cat) return false;
+    if (status === 'RECENT' && !isRecentItem(r)) return false;
     if (status === 'SHORT_ONLY' && r.diffQty >= 0) return false;
     if (status === 'FOUND_ANY' && r.foundQty <= 0) return false;
     if (status === 'SETTLED' && r.diffQty !== 0) return false;
@@ -625,10 +816,20 @@ function getFilteredData() {
     }
     return true;
   });
+
+  if (status === 'RECENT') {
+    rows.sort((a, b) => new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0));
+  } else if (status === 'DIFF_ASC') {
+    rows.sort((a, b) => a.diffVal - b.diffVal);
+  } else if (status === 'DIFF_DESC') {
+    rows.sort((a, b) => b.diffVal - a.diffVal);
+  }
+  return rows;
 }
 
 function renderTable() {
   const rows = getFilteredData();
+  updateSumRow(rows);
   const tbody = document.getElementById('tableBody');
   if (!rows.length) {
     tbody.innerHTML = '<tr><td colspan="12" class="center" style="padding:20px;color:#6b7280;">No matching records found.</td></tr>';
@@ -642,7 +843,10 @@ function renderTable() {
         ${escapeHtml(r.ean)}
         ${r.altEans ? `<div style="font-size:10px;color:#6b7280;">Alt: ${escapeHtml(r.altEans)}</div>` : ''}
       </td>
-      <td><strong>${escapeHtml(r.name)}</strong></td>
+      <td>
+        <strong>${escapeHtml(r.name)}</strong>
+        ${isRecentItem(r) ? '<span class="badge-new">NEW</span>' : ''}
+      </td>
       <td class="num">${r.lp.toFixed(2)}</td>
       <td class="num neg">${r.shortQty}</td>
       <td class="num neg">${r.shortVal.toFixed(2)}</td>
@@ -659,6 +863,59 @@ function renderTable() {
       </td>
     </tr>
   `).join('');
+}
+
+function openKpiReport(type) {
+  const all = inventory.map(calcRow);
+  let title = '📊 All SKUs Detail Report';
+  let rows = all;
+
+  if (type === 'SHORT') {
+    title = '📉 Initial Short Qty & Value Detail Report';
+    rows = all.filter(r => r.shortQty < 0);
+  } else if (type === 'FOUND') {
+    title = '✅ Found (Recovered) Qty & Value Detail Report';
+    rows = all.filter(r => r.foundQty > 0);
+  } else if (type === 'DIFF') {
+    title = '⚖️ Net Balance Diff (Short + Found) Detail Report';
+    rows = all.filter(r => r.diffQty !== 0);
+  }
+
+  let sQty = 0, sVal = 0, fQty = 0, fVal = 0, dQty = 0, dVal = 0;
+  rows.forEach(r => {
+    sQty += r.shortQty; sVal += r.shortVal;
+    fQty += r.foundQty; fVal += r.foundVal;
+    dQty += r.diffQty; dVal += r.diffVal;
+  });
+
+  document.getElementById('kpiReportTitle').textContent = title;
+  document.getElementById('kpiReportSummary').innerHTML =
+    `<strong>Items:</strong> ${rows.length} &nbsp;|&nbsp; ` +
+    `<strong>Short:</strong> <span class="neg">${sQty} (${fmtINR(sVal)})</span> &nbsp;|&nbsp; ` +
+    `<strong>Found:</strong> <span class="pos">+${fQty} (+${fmtINR(fVal)})</span> &nbsp;|&nbsp; ` +
+    `<strong>Net Diff:</strong> <strong>${dQty} (${fmtINR(dVal)})</strong>`;
+
+  const body = document.getElementById('kpiReportBody');
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="11" class="center" style="padding:18px;color:#6b7280;">No items in this section.</td></tr>';
+  } else {
+    body.innerHTML = rows.map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><span class="badge">${escapeHtml(r.category)}</span></td>
+        <td style="font-family:monospace;">${escapeHtml(r.ean)}</td>
+        <td><strong>${escapeHtml(r.name)}</strong></td>
+        <td class="num">${r.lp.toFixed(2)}</td>
+        <td class="num neg">${r.shortQty}</td>
+        <td class="num neg">${r.shortVal.toFixed(2)}</td>
+        <td class="num pos">${r.foundQty}</td>
+        <td class="num pos">${r.foundVal.toFixed(2)}</td>
+        <td class="num ${r.diffQty < 0 ? 'neg' : (r.diffQty > 0 ? 'pos' : 'zero')}">${r.diffQty}</td>
+        <td class="num ${r.diffVal < 0 ? 'neg' : (r.diffVal > 0 ? 'pos' : 'zero')}">${r.diffVal.toFixed(2)}</td>
+      </tr>
+    `).join('');
+  }
+  openModal('kpiReportModal');
 }
 
 function escapeHtml(str) {
@@ -685,13 +942,18 @@ function updateLivePreview() {
 }
 
 async function lookupBarcode() {
-  const ean = document.getElementById('inEan').value.trim();
+  const eanEl = document.getElementById('inEan');
+  sanitizeBarcodeInput(eanEl);
+  const ean = eanEl.value.trim();
   const statusEl = document.getElementById('lookupStatus');
-  if (!ean) { showToast('Please enter or scan a barcode first.'); return; }
+  if (!ean) { showToast('Please enter or scan a numeric barcode first.'); return; }
 
   const existing = inventory.find(i => i.ean === ean || (i.altEans && i.altEans.includes(ean)));
   if (existing) {
-    document.getElementById('inCat').value = existing.category;
+    registerCategory(existing.category);
+    updateCategories();
+    document.getElementById('inCatSelect').value = existing.category;
+    document.getElementById('inCatManual').style.display = 'none';
     document.getElementById('inName').value = existing.name;
     document.getElementById('inLp').value = existing.lp;
     updateLivePreview();
@@ -714,11 +976,20 @@ async function lookupBarcode() {
         if (data.status === 1 && data.product) {
           const p = data.product;
           const pName = (p.product_name || p.product_name_en || p.brands || '').toUpperCase();
-          const pCat = (p.categories_tags && p.categories_tags[0]) ? p.categories_tags[0].replace('en:', '').replace(/-/g, ' ') : '';
+          const pCatRaw = (p.categories_tags && p.categories_tags[0]) ? p.categories_tags[0].replace('en:', '').replace(/-/g, ' ') : '';
+          const pCat = pCatRaw ? pCatRaw.charAt(0).toUpperCase() + pCatRaw.slice(1) : '';
           if (pName) {
             document.getElementById('inName').value = pName;
-            if (pCat && !document.getElementById('inCat').value) {
-              document.getElementById('inCat').value = pCat.charAt(0).toUpperCase() + pCat.slice(1);
+            if (pCat) {
+              const matched = getAllCategories().find(c => c.toLowerCase() === pCat.toLowerCase());
+              if (matched) {
+                document.getElementById('inCatSelect').value = matched;
+                document.getElementById('inCatManual').style.display = 'none';
+              } else {
+                document.getElementById('inCatSelect').value = '__OTHER__';
+                document.getElementById('inCatManual').style.display = 'block';
+                document.getElementById('inCatManual').value = pCat;
+              }
             }
             statusEl.textContent = '🌐 Found online! Please enter LP & Qty.';
             showToast('Online product details fetched!');
@@ -729,55 +1000,86 @@ async function lookupBarcode() {
     } catch (e) {}
   }
 
-  statusEl.textContent = 'ℹ️ Not found online — please enter Product Name, Category & LP manually.';
+  statusEl.textContent = 'ℹ️ Not found online — select category or type manually, then enter Name & LP.';
   document.getElementById('inName').focus();
 }
 
+function toggleScanner() {
+  if (isScanning) stopScanner();
+  else startScanner();
+}
+
 function startScanner() {
+  const panel = document.getElementById('entryPanel');
+  if (panel.classList.contains('hidden')) togglePanel('entryPanel');
   const box = document.getElementById('scannerBox');
   box.style.display = 'block';
   html5QrCode = new Html5Qrcode("reader");
+  isScanning = true;
   html5QrCode.start(
     { facingMode: "environment" },
-    { fps: 10, qrbox: { width: 240, height: 120 } },
+    { fps: 12, qrbox: { width: 210, height: 95 } },
     (decodedText) => {
-      document.getElementById('inEan').value = decodedText;
+      const clean = String(decodedText || '').replace(/\D+/g, '');
+      document.getElementById('inEan').value = clean;
       stopScanner();
       lookupBarcode();
     }
   ).catch(() => {
+    isScanning = false;
     showToast('Camera access denied or unavailable.');
     box.style.display = 'none';
   });
 }
 
 function stopScanner() {
+  isScanning = false;
   if (html5QrCode) {
-    html5QrCode.stop().then(() => { document.getElementById('scannerBox').style.display = 'none'; }).catch(() => {});
+    html5QrCode.stop().then(() => {
+      document.getElementById('scannerBox').style.display = 'none';
+    }).catch(() => {
+      document.getElementById('scannerBox').style.display = 'none';
+    });
+  } else {
+    document.getElementById('scannerBox').style.display = 'none';
   }
 }
 
 async function saveProductEntry() {
-  const ean = document.getElementById('inEan').value.trim();
-  const category = document.getElementById('inCat').value.trim() || 'General';
+  const eanEl = document.getElementById('inEan');
+  sanitizeBarcodeInput(eanEl);
+  const ean = eanEl.value.trim();
+  const category = getSelectedEntryCategory();
   const name = document.getElementById('inName').value.trim();
   const lp = parseFloat(document.getElementById('inLp').value);
   let shortQty = parseInt(document.getElementById('inShortQty').value) || 0;
   const foundQty = parseInt(document.getElementById('inFoundQty').value) || 0;
 
-  if (!ean || !name || isNaN(lp) || lp <= 0) {
-    showToast('⚠️ Please fill Barcode, Article Name, and valid LP.');
+  if (!ean || !category || !name || isNaN(lp) || lp <= 0) {
+    showToast('⚠️ Please enter numeric Barcode, Category, Article Name, and valid LP.');
     return;
   }
   if (shortQty > 0) shortQty = -Math.abs(shortQty);
 
+  registerCategory(category);
+  const nowIso = new Date().toISOString();
+
   const existingIdx = inventory.findIndex(i => i.ean === ean);
   if (existingIdx >= 0) {
     if (!confirm(`Barcode ${ean} already exists (${inventory[existingIdx].name}). Update it?`)) return;
-    inventory[existingIdx] = { ...inventory[existingIdx], category, name, lp, shortQty, foundQty, updatedAt: new Date().toISOString() };
+    inventory[existingIdx] = {
+      ...inventory[existingIdx],
+      category, name, lp, shortQty, foundQty,
+      isNew: true,
+      createdAt: inventory[existingIdx].createdAt || nowIso,
+      updatedAt: nowIso
+    };
   } else {
     const maxId = inventory.reduce((m, i) => Math.max(m, i.id || 0), 0);
-    inventory.unshift({ id: maxId + 1, category, ean, altEans: '', name, lp, shortQty, foundQty, updatedAt: new Date().toISOString() });
+    inventory.unshift({
+      id: maxId + 1, category, ean, altEans: '', name, lp, shortQty, foundQty,
+      isNew: true, createdAt: nowIso, updatedAt: nowIso
+    });
   }
 
   saveLocal();
@@ -785,13 +1087,16 @@ async function saveProductEntry() {
   refreshUI();
 
   document.getElementById('inEan').value = '';
+  document.getElementById('inCatSelect').value = category;
+  document.getElementById('inCatManual').style.display = 'none';
+  document.getElementById('inCatManual').value = '';
   document.getElementById('inName').value = '';
   document.getElementById('inLp').value = '';
   document.getElementById('inShortQty').value = '';
   document.getElementById('inFoundQty').value = '0';
   document.getElementById('lookupStatus').textContent = '';
   updateLivePreview();
-  showToast('✅ Product entry saved!');
+  showToast('✅ Product entry saved & category registered!');
 }
 
 async function updateFoundInline(id, val) {
@@ -809,10 +1114,16 @@ function openDetailModal(id) {
   const raw = inventory.find(i => i.id === id);
   if (!raw) return;
   const r = calcRow(raw);
+  const cats = getAllCategories();
   document.getElementById('detailContent').innerHTML = `
     <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
-      <div class="field"><label>Barcode / EAN</label><input id="edEan" value="${escapeHtml(r.ean)}"></div>
-      <div class="field"><label>Category</label><input id="edCat" value="${escapeHtml(r.category)}"></div>
+      <div class="field"><label>Barcode / EAN (Numeric)</label><input id="edEan" inputmode="numeric" oninput="sanitizeBarcodeInput(this)" value="${escapeHtml(r.ean)}"></div>
+      <div class="field">
+        <label>Category</label>
+        <select id="edCat">
+          ${cats.map(c => `<option value="${escapeHtml(c)}" ${c === r.category ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+        </select>
+      </div>
       <div class="field" style="grid-column:span 2;"><label>Article Name</label><input id="edName" value="${escapeHtml(r.name)}"></div>
       <div class="field"><label>LP (₹)</label><input type="number" step="0.01" id="edLp" value="${r.lp}"></div>
       <div class="field"><label>Short Qty</label><input type="number" id="edShort" value="${r.shortQty}"></div>
@@ -837,11 +1148,13 @@ async function saveDetailEdit(id) {
   if (idx === -1) return;
   let sQty = parseInt(document.getElementById('edShort').value) || 0;
   if (sQty > 0) sQty = -Math.abs(sQty);
+  const newCat = document.getElementById('edCat').value.trim() || 'General';
+  registerCategory(newCat);
 
   inventory[idx] = {
     ...inventory[idx],
-    ean: document.getElementById('edEan').value.trim(),
-    category: document.getElementById('edCat').value.trim() || 'General',
+    ean: document.getElementById('edEan').value.replace(/\D+/g, '').trim(),
+    category: newCat,
     name: document.getElementById('edName').value.trim(),
     lp: parseFloat(document.getElementById('edLp').value) || 0,
     shortQty: sQty,
@@ -886,6 +1199,7 @@ async function handleExcelImport(e) {
 
   let added = 0, updated = 0;
   let maxId = inventory.reduce((m, i) => Math.max(m, i.id || 0), 0);
+  const nowIso = new Date().toISOString();
 
   json.forEach(row => {
     const keys = Object.keys(row);
@@ -893,23 +1207,24 @@ async function handleExcelImport(e) {
       const k = keys.find(key => names.some(n => key.trim().toLowerCase() === n.toLowerCase()));
       return k ? row[k] : '';
     };
-    const ean = String(findCol(['ean', 'barcode', 'ean/barcode'])).split(/\r?\n/)[0].trim();
+    const ean = String(findCol(['ean', 'barcode', 'ean/barcode'])).split(/\r?\n/)[0].replace(/\D+/g, '').trim();
     const name = String(findCol(['article name', 'name', 'product', 'desc'])).trim();
     const cat = String(findCol(['category', 'cat'])).trim() || 'General';
     const lp = parseFloat(findCol(['lp', 'price', 'rate'])) || 0;
     let shortQty = parseInt(findCol(['short qty', 'short', 'qty'])) || 0;
     const foundQty = parseInt(findCol(['found', 'found qty'])) || 0;
 
-    if (!ean || !name || ean.toLowerCase() === 'ean') return;
+    if (!ean || !name) return;
     if (shortQty > 0) shortQty = -Math.abs(shortQty);
+    registerCategory(cat);
 
     const idx = inventory.findIndex(i => i.ean === ean);
     if (idx >= 0) {
-      inventory[idx] = { ...inventory[idx], category: cat, name, lp: lp || inventory[idx].lp, shortQty, foundQty };
+      inventory[idx] = { ...inventory[idx], category: cat, name, lp: lp || inventory[idx].lp, shortQty, foundQty, updatedAt: nowIso };
       updated++;
     } else {
       maxId++;
-      inventory.push({ id: maxId, category: cat, ean, altEans: '', name, lp, shortQty, foundQty });
+      inventory.push({ id: maxId, category: cat, ean, altEans: '', name, lp, shortQty, foundQty, isNew: true, createdAt: nowIso, updatedAt: nowIso });
       added++;
     }
   });
@@ -921,41 +1236,7 @@ async function handleExcelImport(e) {
   showToast(`Excel Imported: ${added} added, ${updated} updated.`);
 }
 
-function buildSummaryReportText(rows) {
-  let sQty = 0, sVal = 0, fQty = 0, fVal = 0, dQty = 0, dVal = 0;
-  rows.forEach(r => {
-    sQty += r.shortQty; sVal += r.shortVal;
-    fQty += r.foundQty; fVal += r.foundVal;
-    dQty += r.diffQty; dVal += r.diffVal;
-  });
-  const dateStr = new Date().toLocaleDateString('en-IN');
-  const lines = [
-    `*📦 STOCK SHORT & VARIANCE REPORT (${dateStr})*`,
-    `Total Items: ${rows.length}`,
-    `Initial Short: ${sQty} pcs | ${fmtINR(sVal)}`,
-    `Found Qty: +${fQty} pcs | +${fmtINR(fVal)}`,
-    `*Net Balance Diff: ${dQty} pcs | ${fmtINR(dVal)}*`,
-    `--------------------------------`
-  ];
-  rows.slice(0, 35).forEach((r, i) => {
-    lines.push(`${i + 1}. ${r.name} (${r.ean})\n   LP: ₹${r.lp.toFixed(2)} | Short: ${r.shortQty} | Found: ${r.foundQty} | Diff: ${r.diffQty} (${fmtINR(r.diffVal)})`);
-  });
-  if (rows.length > 35) lines.push(`...and ${rows.length - 35} more items.`);
-  return lines.join('\n');
-}
-
-function shareWhatsAppText() {
-  window.open(`https://wa.me/?text=${encodeURIComponent(buildSummaryReportText(getFilteredData()))}`, '_blank');
-}
-
-function shareEmail() {
-  const rows = getFilteredData();
-  const subject = `Stock Short & Variance Report - ${new Date().toLocaleDateString('en-IN')}`;
-  const body = buildSummaryReportText(rows).replace(/\*/g, '');
-  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
-async function exportExcel(alsoShareWA = false) {
+function buildExcelFileObject() {
   const rows = getFilteredData();
   const sheetData = rows.map((r, i) => ({
     'Sr No': i + 1, 'Category': r.category, 'EAN': r.ean, 'Article Name': r.name,
@@ -969,13 +1250,40 @@ async function exportExcel(alsoShareWA = false) {
   const fileName = `Stock_Short_Report_${new Date().toISOString().slice(0,10)}.xlsx`;
   const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const file = new File([wbOut], fileName, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return { wb, file, fileName };
+}
 
-  if (alsoShareWA && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ title: 'Stock Short Excel Report', files: [file] }); return; } catch (e) {}
+async function shareWhatsAppExcelDirect() {
+  const { wb, file, fileName } = buildExcelFileObject();
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: fileName });
+      showToast('📊 Excel sent to share sheet!');
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
   }
   XLSX.writeFile(wb, fileName);
-  showToast('📊 Excel file downloaded! Attach it in WhatsApp/Email.');
-  if (alsoShareWA) setTimeout(() => shareWhatsAppText(), 600);
+  showToast('Browser blocked direct file share — Excel saved, opening WhatsApp.');
+  setTimeout(() => window.open('https://wa.me/', '_blank'), 450);
+}
+
+async function shareEmailExcelDirect() {
+  const { wb, file, fileName } = buildExcelFileObject();
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: fileName });
+      showToast('✉️ Excel ready for Email!');
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  XLSX.writeFile(wb, fileName);
+  const subject = encodeURIComponent(`Stock Short Excel - ${new Date().toLocaleDateString('en-IN')}`);
+  showToast('Excel downloaded — attach it in Email.');
+  setTimeout(() => { window.location.href = `mailto:?subject=${subject}`; }, 450);
 }
 
 async function exportPDF(alsoShareWA = false) {
@@ -1001,11 +1309,10 @@ async function exportPDF(alsoShareWA = false) {
   const fileName = `Stock_Short_Report_${new Date().toISOString().slice(0,10)}.pdf`;
   const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' });
   if (alsoShareWA && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ title: 'Stock Short PDF Report', files: [file] }); return; } catch (e) {}
+    try { await navigator.share({ files: [file], title: fileName }); return; } catch (e) {}
   }
   doc.save(fileName);
-  showToast('📄 PDF downloaded! Attach it in WhatsApp/Email.');
-  if (alsoShareWA) setTimeout(() => shareWhatsAppText(), 600);
+  showToast('📄 PDF downloaded!');
 }
 
 function setDbStatus(online, label) {
